@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CONVERT TOOLS (POLYTRON-KUPANG)</title>
+
+<!-- Library Eksternal -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<!-- Library PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<style>
+    :root {
+        --primary-color: #0066cc;
+        --primary-hover: #004c99;
+        --danger-color: #e63946;
+        --danger-hover: #c1121f;
+        --bg-color: #f0f2f5;
+        --surface-color: #ffffff;
+        --text-color: #1f2937;
+        --border-color: #cbd5e1;
+        
+        /* --- UPDATE 1: GARIS LEBIH TEBAL (2px) & LEBIH TERANG --- */
+        --guide-line: #94a3b8; /* Abu-abu kebiruan terang yang solid */
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background-color: var(--bg-color);
+        margin: 0;
+        padding: 20px;
+        color: var(--text-color);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+    }
+
+    /* --- CONTROLS --- */
+    .controls {
+        background: var(--surface-color);
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        margin-bottom: 30px;
+        width: 100%;
+        max-width: 800px;
+        text-align: center;
+        border-top: 5px solid var(--primary-color);
+    }
+
+    .controls h1 { margin: 0 0 10px 0; font-size: 1.5rem; color: #111827; }
+    .controls p { color: #6b7280; margin-bottom: 20px; font-size: 0.95rem; }
+
+    .input-group {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    input[type="file"] {
+        padding: 10px 15px;
+        border: 2px dashed var(--border-color);
+        border-radius: 8px;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition: all 0.2s;
+        width: 100%;
+        max-width: 320px;
+    }
+
+    input[type="file"]:hover { border-color: var(--primary-color); background: #eff6ff; }
+
+    button {
+        padding: 10px 20px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.95rem;
+        border: none;
+    }
+
+    .btn-primary { background-color: var(--primary-color); color: white; box-shadow: 0 2px 4px rgba(0, 102, 204, 0.3); }
+    .btn-primary:hover { background-color: var(--primary-hover); transform: translateY(-1px); }
+
+    .btn-danger { background-color: white; color: var(--danger-color); border: 1px solid var(--danger-color); }
+    .btn-danger:hover { background-color: #fef2f2; color: var(--danger-hover); border-color: var(--danger-hover); }
+
+    button:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; box-shadow: none; }
+
+    /* --- PREVIEW --- */
+    #preview-container {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 30px;
+        padding-bottom: 50px;
+        overflow-x: auto;
+    }
+
+    .empty-state {
+        margin-top: 60px; text-align: center; color: #9ca3af;
+        display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .empty-state svg { width: 64px; height: 64px; color: #d1d5db; }
+
+    /* --- A4 PAGE LAYOUT --- */
+    .page {
+        width: 210mm; min-height: 297mm;
+        background: white;
+        padding: 10mm; /* Margin kertas aman */
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        position: relative;
+        /* Menambahkan border luar kertas yang sangat tipis untuk panduan mata */
+        border: 1px solid #e2e8f0;
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        width: 100%; height: 100%;
+        
+        /* --- UPDATE 2: SPASI ANTAR KOTAK --- */
+        gap: 6px; /* Jarak antar kotak */
+        
+        /* Hapus border luar grid agar lebih rapi */
+        border: none; 
+    }
+
+    .photo-box {
+        position: relative; width: 100%; height: 100%;
+        overflow: hidden;
+        background-color: #fff;
+        display: flex; align-items: center; justify-content: center;
+
+        /* --- UPDATE 3: BORDER TEBAL & SERAGAM --- */
+        border: 2px solid var(--guide-line);
+    }
+
+    /* Hapus aturan border lama (nth-child) karena sekarang pakai border solid di semua sisi & gap */
+    /* .photo-box:nth-child(3n) { ... } -> DIHAPUS */
+    /* .photo-box:nth-child(n+7) { ... } -> DIHAPUS */
+
+    /* --- GAMBAR LEBIH TERANG --- */
+    .photo-box img { 
+        width: 100%; 
+        height: 100%; 
+        object-fit: cover; 
+        display: block; 
+        filter: brightness(1.15) contrast(1.05); 
+    }
+
+    /* --- TOAST & LOADER --- */
+    .toast {
+        position: fixed; bottom: 30px; left: 50%;
+        transform: translateX(-50%) translateY(20px);
+        background-color: #1f2937; color: white;
+        padding: 12px 24px; border-radius: 50px;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        opacity: 0; visibility: hidden; transition: all 0.3s;
+        z-index: 9999; font-size: 0.9rem;
+    }
+    .toast.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+    .toast.success { border-left: 4px solid #10b981; }
+    .toast.error { border-left: 4px solid #ef4444; }
+
+    .loader-overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(255,255,255,0.95);
+        display: none; flex-direction: column;
+        justify-content: center; align-items: center; z-index: 10000;
+    }
+    .spinner {
+        width: 50px; height: 50px;
+        border: 5px solid #f3f3f3;
+        border-top: 5px solid var(--primary-color);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+</head>
+
+<body>
+
+<div class="controls">
+    <h1>CONVERT TOOLS (POLYTRON-KUPANG)</h1>
+    <p>Unggah Foto atau File PDF (Auto-convert ke JPG). Sistem akan menyusun otomatis ke format A4.</p>
+    
+    <div class="input-group">
+        <input type="file" id="upload" multiple accept="image/*, .pdf" title="Pilih Foto atau PDF">
+        
+        <button id="btnDownload" class="btn-primary" onclick="generatePDF()" disabled>
+            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            Download PDF
+        </button>
+
+        <button id="btnReset" class="btn-danger" onclick="resetData()" disabled>
+            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+            Hapus Data
+        </button>
+    </div>
+</div>
+
+<div id="preview-container">
+    <div class="empty-state" id="emptyState">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+        <p>Unggah Foto atau File PDF (Auto-convert ke JPG).  "Ttd dari OM Berlin."</p>
+    </div>
+</div>
+
+<!-- Toast & Loader -->
+<div id="toast" class="toast">Notifikasi</div>
+<div id="loader" class="loader-overlay">
+    <div class="spinner"></div>
+    <p style="margin-top: 15px; font-weight: 600; color: #333;" id="loaderText">Memproses...</p>
+</div>
+
+<script>
+    // --- SETUP PDF JS ---
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // --- VARIABLES ---
+    const uploadInput = document.getElementById("upload");
+    const previewContainer = document.getElementById("preview-container");
+    const emptyState = document.getElementById("emptyState");
+    const btnDownload = document.getElementById("btnDownload");
+    const btnReset = document.getElementById("btnReset");
+    const toastEl = document.getElementById("toast");
+    const loaderEl = document.getElementById("loader");
+    const loaderText = document.getElementById("loaderText");
+
+    // --- TOAST FUNCTION ---
+    function showToast(message, type = 'normal', duration = 3000) {
+        toastEl.textContent = message;
+        toastEl.className = 'toast show'; 
+        if (type === 'success') toastEl.classList.add('success');
+        if (type === 'error') toastEl.classList.add('error');
+        setTimeout(() => { toastEl.classList.remove("show"); }, duration);
+    }
+
+    // --- FUNGSI UTAMA: PROSES FILE ---
+    uploadInput.addEventListener("change", async (e) => {
+        const files = [...e.target.files];
+        if (files.length === 0) return;
+
+        loaderEl.style.display = 'flex';
+        loaderText.textContent = "Menganalisis file...";
+
+        emptyState.style.display = 'none';
+        previewContainer.innerHTML = '';
+        btnDownload.disabled = false;
+        btnReset.disabled = false;
+
+        let allImages = []; 
+
+        try {
+            for (const file of files) {
+                if (file.type === 'application/pdf') {
+                    loaderText.textContent = `Mengkonversi ${file.name} (High Res)...`;
+                    const pdfImages = await convertPdfToImages(file);
+                    allImages = allImages.concat(pdfImages);
+                } else if (file.type.startsWith('image/')) {
+                    loaderText.textContent = `Memuat gambar ${file.name}...`;
+                    const imgBase64 = await readImageAsBase64(file);
+                    allImages.push(imgBase64);
+                } else {
+                    console.warn("Format file tidak didukung:", file.name);
+                }
+            }
+
+            if (allImages.length === 0) {
+                showToast("Tidak ada gambar valid yang ditemukan.", 'error');
+                resetData();
+                return;
+            }
+
+            renderLayout(allImages);
+            showToast(`Berhasil memproses ${allImages.length} foto.`, 'success');
+
+        } catch (error) {
+            console.error(error);
+            showToast("Terjadi kesalahan saat memproses file.", 'error');
+            resetData();
+        } finally {
+            loaderEl.style.display = 'none';
+        }
+    });
+
+    // --- KONVERSI PDF HIGH RES ---
+    async function convertPdfToImages(file) {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const images = [];
+        
+        for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            // Scale 2.0 agar tajam
+            const viewport = page.getViewport({ scale: 2.0 });
+            
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+
+            await page.render({ canvasContext: context, viewport: viewport }).promise;
+            
+            // Quality 1.0 (Max)
+            images.push(canvas.toDataURL('image/jpeg', 1.0));
+        }
+        return images;
+    }
+
+    function readImageAsBase64(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.onerror = (e) => reject(e);
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function renderLayout(images) {
+        const perPage = 9;
+        
+        for (let i = 0; i < images.length; i += perPage) {
+            const page = document.createElement("div");
+            page.className = "page";
+            
+            const grid = document.createElement("div");
+            grid.className = "grid";
+
+            const pageImages = images.slice(i, i + perPage);
+
+            pageImages.forEach(imgSrc => {
+                const box = document.createElement("div");
+                box.className = "photo-box";
+
+                const img = document.createElement("img");
+                img.src = imgSrc;
+                
+                box.appendChild(img);
+                grid.appendChild(box);
+            });
+
+            const emptySlots = perPage - pageImages.length;
+            if (emptySlots > 0) {
+                for (let k = 0; k < emptySlots; k++) {
+                    const emptyBox = document.createElement("div");
+                    emptyBox.className = "photo-box";
+                    emptyBox.style.background = "#fafafa";
+                    grid.appendChild(emptyBox);
+                }
+            }
+
+            page.appendChild(grid);
+            previewContainer.appendChild(page);
+        }
+    }
+
+    function resetData() {
+        const hasContent = previewContainer.querySelector(".page");
+        if (!hasContent) {
+            showToast("Tidak ada data untuk dihapus.", 'error');
+            return;
+        }
+        if (confirm("Apakah Anda yakin ingin menghapus semua data?")) {
+            uploadInput.value = "";
+            previewContainer.innerHTML = "";
+            previewContainer.appendChild(emptyState);
+            emptyState.style.display = 'flex';
+            btnDownload.disabled = true;
+            btnReset.disabled = true;
+            showToast("Semua data telah dihapus.");
+        }
+    }
+
+    // --- PDF GENERATION SCALE 3 (SUPER HD) ---
+    async function generatePDF() {
+        const pages = document.querySelectorAll(".page");
+        if (pages.length === 0) {
+            showToast("Tidak ada halaman untuk diunduh.", 'error');
+            return;
+        }
+
+        loaderEl.style.display = 'flex';
+        loaderText.textContent = "Membuat PDF High Definition...";
+        btnDownload.disabled = true;
+        btnReset.disabled = true;
+
+        try {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF("p", "mm", "a4");
+            const pageWidth = 210;
+            const pageHeight = 297;
+
+            for (let i = 0; i < pages.length; i++) {
+                // Scale 3 untuk hasil sangat tajam
+                const canvas = await html2canvas(pages[i], { 
+                    scale: 3, 
+                    useCORS: true,
+                    logging: false 
+                });
+                
+                const imgData = canvas.toDataURL("image/jpeg", 0.95);
+
+                if (i > 0) pdf.addPage();
+
+                pdf.addImage(imgData, "JPEG", 0, 0, pageWidth, pageHeight);
+            }
+
+            pdf.save("LABEL_KOMPONEN_BEKAS.pdf");
+            showToast("PDF berhasil diunduh!", "success");
+
+        } catch (error) {
+            console.error(error);
+            showToast("Terjadi kesalahan saat membuat PDF.", "error");
+        } finally {
+            loaderEl.style.display = 'none';
+            btnDownload.disabled = false;
+            btnReset.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>
